@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wallet Token</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ethers/dist/ethers.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+  <div class="w-full max-w-md bg-white shadow-lg rounded-2xl p-6 space-y-4">
+    
+    <h1 class="text-xl font-bold text-center">Token Balance</h1>
+    
+    <!-- Input wallet address -->
+    <div class="flex space-x-2">
+      <input id="walletInput" type="text" placeholder="Masukkan alamat wallet" 
+        class="flex-1 border rounded-xl p-2 focus:outline-none focus:ring focus:ring-blue-300"/>
+      <button onclick="setWallet()" 
+        class="bg-blue-500 text-white px-4 py-2 rounded-xl shadow hover:bg-blue-600">
+        Cek
+      </button>
+    </div>
+
+    <!-- List token balance -->
+    <div id="tokenList" class="space-y-3 text-sm"></div>
+  </div>
+
+  <script>
+    // RPC jaringan (contoh: BSC Mainnet)
+    const provider = new ethers.providers.JsonRpcProvider("https://bsc-dataseed.binance.org/");
+
+    // Default address (bisa dikosongin)
+    let userAddress = "";
+
+    // Daftar token yang mau ditampilkan
+    const tokens = [
+      { symbol: "BNB", address: null, decimals: 18 },
+      { symbol: "USDT", address: "0x55d398326f99059fF775485246999027B3197955", decimals: 18 },
+      { symbol: "BUSD", address: "0xe9e7CEA3DedcA5984780Bafc599bD69ADd087D56", decimals: 18 }
+    ];
+
+    // ABI minimal ERC20
+    const erc20ABI = [
+      "function balanceOf(address) view returns (uint256)",
+      "function decimals() view returns (uint8)"
+    ];
+
+    // Fungsi set wallet dari input
+    function setWallet() {
+      const input = document.getElementById("walletInput").value.trim();
+      if (ethers.utils.isAddress(input)) {
+        userAddress = input;
+        loadBalances();
+      } else {
+        alert("Alamat wallet tidak valid!");
+      }
+    }
+
+    // Load balance tiap token
+    async function loadBalances() {
+      if (!userAddress) return;
+      const list = document.getElementById("tokenList");
+      list.innerHTML = "";
+
+      for (let token of tokens) {
+        let balance = "0";
+
+        try {
+          if (token.address === null) {
+            // Native coin
+            const raw = await provider.getBalance(userAddress);
+            balance = ethers.utils.formatUnits(raw, token.decimals);
+          } else {
+            // Token ERC20
+            const contract = new ethers.Contract(token.address, erc20ABI, provider);
+            const raw = await contract.balanceOf(userAddress);
+            balance = ethers.utils.formatUnits(raw, token.decimals);
+          }
+        } catch (err) {
+          balance = "Error";
+          console.error("Gagal ambil saldo", token.symbol, err);
+        }
+
+        // Tambah ke UI
+        const item = document.createElement("div");
+        item.className = "flex justify-between p-3 bg-gray-50 rounded-xl shadow-sm";
+        item.innerHTML = `
+          <span class="font-semibold">${token.symbol}</span>
+          <span class="text-gray-700">${balance}</span>
+        `;
+        list.appendChild(item);
+      }
+    }
+  </script>
+</body>
+</html>
